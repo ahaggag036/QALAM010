@@ -41,6 +41,26 @@ jobs:
           mkdir extracted
           unzip -q wifi-stability-engine-source.zip -d extracted
           test -f extracted/wifi-stability-engine/app/build.gradle.kts
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("extracted/wifi-stability-engine/app/build.gradle.kts")
+          source = p.read_text()
+          match = re.search(r"(?m)^android\\s*\\{", source)
+          if not match:
+              raise SystemExit("Android Gradle block not found")
+          if "sourceCompatibility = JavaVersion.VERSION_17" not in source:
+              insert = """android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+          """
+              source = source[:match.start()] + insert + source[match.end():]
+              p.write_text(source)
+          print("Aligned Java compile target to JVM 17")
+          PY
 
       - name: Run tests, lint, and build APK
         working-directory: extracted/wifi-stability-engine
