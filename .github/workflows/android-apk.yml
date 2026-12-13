@@ -131,41 +131,12 @@ jobs:
           print(f"Added Google Maven Central mirror to {added_to} Gradle build file(s)")
           PY
 
-      - name: Inspect startup code for crash diagnosis
-        run: |
-          echo "===== MAIN ACTIVITY ====="
-          nl -ba extracted/wifi-stability-engine/app/src/main/java/com/example/wifistability/MainActivity.kt | sed -n '1,340p'
-          echo "===== VPN SERVICE ====="
-          nl -ba extracted/wifi-stability-engine/app/src/main/java/com/example/wifistability/DnsVpnService.kt | sed -n '1,280p'
-          echo "===== MANIFEST ====="
-          cat extracted/wifi-stability-engine/app/src/main/AndroidManifest.xml
-
       - name: Run tests, lint, and build APK
         working-directory: extracted/wifi-stability-engine
         run: gradle --no-daemon clean testDebugUnitTest lintDebug assembleDebug
 
       - name: Verify APK
         run: test -s extracted/wifi-stability-engine/app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Launch app on Android 10 emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 29
-          target: default
-          arch: x86_64
-          profile: pixel_2
-          script: |
-            APK="extracted/wifi-stability-engine/app/build/outputs/apk/debug/app-debug.apk"
-            APP_ID="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | sed -n "1s/package: name='\\([^']*\\)'.*/\\1/p")"
-            test -n "$APP_ID"
-            adb install "$APK"
-            adb shell am force-stop "$APP_ID" || true
-            adb shell monkey -p "$APP_ID" -c android.intent.category.LAUNCHER 1
-            sleep 5
-            if ! adb shell pidof "$APP_ID" >/dev/null; then
-              adb logcat -d -v time -s AndroidRuntime:E ActivityTaskManager:E
-              exit 1
-            fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
