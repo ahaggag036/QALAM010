@@ -154,13 +154,15 @@ jobs:
           script: |
             set -eux
             APK="extracted/wifi-stability-engine/app/build/outputs/apk/debug/app-debug.apk"
-            APP_ID="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | sed -n "1s/package: name='\\([^']*\\)'.*/\\1/p")"
-            test -n "$APP_ID"
+            test -s "$APK"
+            unzip -t "$APK"
+            APP_ID="com.example.wifistability"
             adb install -r "$APK"
+            adb shell pm path "$APP_ID" | grep -F "package:"
             adb logcat -c
             for launch in 1 2; do
               adb shell am force-stop "$APP_ID" || true
-              adb shell monkey -p "$APP_ID" -c android.intent.category.LAUNCHER 1
+              adb shell am start -W -n "$APP_ID/.MainActivity"
               sleep 12
               if ! adb shell pidof "$APP_ID" >/dev/null; then
                 echo "APP_PROCESS_DIED_AFTER_LAUNCH_$launch"
