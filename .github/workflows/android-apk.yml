@@ -66,8 +66,8 @@ jobs:
           mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }'
           if mirror not in settings:
               settings, count = re.subn(
-                  r"(?m)^([ \\t]*)google\\(\\)\\s*$",
-                  lambda m: m.group(0) + "\\n" + m.group(1) + "    " + mirror,
+                  r"(?m)^([ \t]*)google\(\)\s*$",
+                  lambda m: m.group(0) + "\n" + m.group(1) + "    " + mirror,
                   settings
               )
               if count == 0:
