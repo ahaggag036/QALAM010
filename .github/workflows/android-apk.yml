@@ -125,26 +125,9 @@ jobs:
           elif "checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)" not in service_text:
               raise SystemExit("Expected notification call not found in DnsVpnService.kt")
 
-          activity_path = project_root / "app" / "src" / "main" / "java" / "com" / "example" / "wifistability" / "MainActivity.kt"
-          activity_text = activity_path.read_text()
-          if notification_permission not in activity_text:
-              activity_match = re.search(r"override\s+fun\s+onCreate\s*\(\s*savedInstanceState:\s*Bundle\?\s*\)\s*\{", activity_text)
-              if not activity_match:
-                  raise SystemExit("MainActivity onCreate(Bundle?) not found for notification permission request")
-              request_code = """
-                  if (android.os.Build.VERSION.SDK_INT >= 33 &&
-                      checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                      requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1301)
-                  }
-              """
-              super_call = "super.onCreate(savedInstanceState)"
-              super_index = activity_text.find(super_call, activity_match.end())
-              if super_index < 0:
-                  raise SystemExit("super.onCreate(savedInstanceState) not found in MainActivity")
-              insert_at = super_index + len(super_call)
-              activity_text = activity_text[:insert_at] + request_code + activity_text[insert_at:]
-              activity_path.write_text(activity_text)
-          print("Added Android 13+ notification permission declaration, runtime request, and service guard")
+          # The notification permission is optional for opening the app.
+          # Do not trigger a runtime permission dialog during Activity.onCreate.
+          print("Skipping startup-time notification permission request")
           print(f"Added Google Maven Central mirror to {added_to} Gradle build file(s)")
           PY
 
