@@ -112,6 +112,23 @@ jobs:
               )
               manifest_path.write_text(manifest_text)
 
+          activity_path = project_root / "app" / "src" / "main" / "java" / "com" / "example" / "wifistability" / "MainActivity.kt"
+          activity_text = activity_path.read_text()
+          activity_lines = activity_text.splitlines()
+          print("MainActivity initialization around crash line:")
+          for number in range(46, min(58, len(activity_lines))):
+              print(f"{number + 1}: {activity_lines[number]}")
+          activity_text, replacements = re.subn(
+              r"Handler\\s*\\(\\s*(?:mainLooper|getMainLooper\\(\\))\\s*\\)",
+              "Handler(android.os.Looper.getMainLooper())",
+              activity_text,
+              count=1
+          )
+          if replacements != 1:
+              raise SystemExit("Could not safely patch eager Activity getMainLooper() Handler initialization")
+          activity_path.write_text(activity_text)
+          print("Patched MainActivity Handler to use static Looper.getMainLooper()")
+          
           service_path = project_root / "app" / "src" / "main" / "java" / "com" / "example" / "wifistability" / "DnsVpnService.kt"
           service_text = service_path.read_text()
           notify_call = "getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(message))"
