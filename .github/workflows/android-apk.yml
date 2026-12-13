@@ -60,6 +60,20 @@ jobs:
               source = source[:match.start()] + insert + source[match.end():]
               p.write_text(source)
           print("Aligned Java compile target to JVM 17")
+
+          settings_file = Path("extracted/wifi-stability-engine/settings.gradle.kts")
+          settings = settings_file.read_text()
+          mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }'
+          if mirror not in settings:
+              settings, count = re.subn(
+                  r"(?m)^([ \\t]*)google\\(\\)\\s*$",
+                  lambda m: m.group(0) + "\\n" + m.group(1) + "    " + mirror,
+                  settings
+              )
+              if count == 0:
+                  raise SystemExit("No google() repository entry found in settings.gradle.kts")
+              settings_file.write_text(settings)
+          print("Added Google-hosted Maven Central mirror to Gradle settings")
           PY
 
       - name: Run tests, lint, and build APK
