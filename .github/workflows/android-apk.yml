@@ -47,7 +47,7 @@ jobs:
 
           p = Path("extracted/wifi-stability-engine/app/build.gradle.kts")
           source = p.read_text()
-          match = re.search(r"(?m)^android\\s*\\{", source)
+          match = re.search(r"(?m)^android\s*\{", source)
           if not match:
               raise SystemExit("Android Gradle block not found")
           if "sourceCompatibility = JavaVersion.VERSION_17" not in source:
