@@ -125,8 +125,6 @@ jobs:
           elif "checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)" not in service_text:
               raise SystemExit("Expected notification call not found in DnsVpnService.kt")
 
-          # The notification permission is optional for opening the app.
-          # Do not trigger a runtime permission dialog during Activity.onCreate.
           print("Skipping startup-time notification permission request")
           print(f"Added Google Maven Central mirror to {added_to} Gradle build file(s)")
           PY
@@ -137,6 +135,44 @@ jobs:
 
       - name: Verify APK
         run: test -s extracted/wifi-stability-engine/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Prepare emulator smoke test script
+        run: |
+          mkdir -p .github/scripts
+          cat > .github/scripts/android-emulator-smoke.sh <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          APK="$(find "$GITHUB_WORKSPACE" -type f -path '*/app/build/outputs/apk/debug/app-debug.apk' -print -quit)"
+          if [[ -z "$APK" || ! -s "$APK" ]]; then
+            echo "APK_NOT_FOUND; workspace contents:"
+            find "$GITHUB_WORKSPACE" -maxdepth 8 -type f -name '*.apk' -print
+            exit 1
+          fi
+          echo "APK_FOUND_AT=$APK"
+          unzip -t "$APK"
+          APP_ID="com.example.wifistability"
+          adb install -r "$APK"
+          adb shell pm path "$APP_ID" | grep -F "package:"
+          adb logcat -c
+          for launch in 1 2; do
+            adb shell am force-stop "$APP_ID" || true
+            adb shell am start -W -n "$APP_ID/.MainActivity"
+            sleep 12
+            if ! adb shell pidof "$APP_ID" >/dev/null; then
+              echo "APP_PROCESS_DIED_AFTER_LAUNCH_$launch"
+              adb logcat -d -v time -s AndroidRuntime:E ActivityTaskManager:E
+              exit 1
+            fi
+            if ! adb shell dumpsys activity activities | grep -F "$APP_ID"; then
+              echo "APP_ACTIVITY_NOT_PRESENT_AFTER_LAUNCH_$launch"
+              adb logcat -d -v time -s AndroidRuntime:E ActivityTaskManager:E
+              exit 1
+            fi
+          done
+          adb logcat -d -v time -s AndroidRuntime:E ActivityTaskManager:E
+          echo "STARTUP_SMOKE_TEST_PASSED: two launches survived 12 seconds each"
+          SH
+          chmod +x .github/scripts/android-emulator-smoke.sh
 
       - name: Launch app on Android 10 emulator
         uses: reactivecircus/android-emulator-runner@v2
@@ -151,43 +187,8 @@ jobs:
           emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          script: |
-            set -eux
-            echo "=== Emulator action workspace diagnostics ==="
-            echo "PWD=$PWD"
-            echo "GITHUB_WORKSPACE=${GITHUB_WORKSPACE:-<unset>}"
-            echo "RUNNER_TEMP=${RUNNER_TEMP:-<unset>}"
-            ls -la "$PWD" || true
-            echo "=== Locate built APK ==="
-            find /home/runner/work -type f -name app-debug.apk -print 2>/dev/null || true
-            APK="$(find /home/runner/work -type f -path '*/app/build/outputs/apk/debug/app-debug.apk' -print -quit 2>/dev/null)"
-            if [ -z "$APK" ] || [ ! -s "$APK" ]; then
-              echo "APK_NOT_FOUND_IN_RUNNER_WORKSPACE"
-              exit 1
-            fi
-            echo "APK_FOUND_AT=$APK"
-            unzip -t "$APK"
-            APP_ID="com.example.wifistability"
-            adb install -r "$APK"
-            adb shell pm path "$APP_ID" | grep -F "package:"
-            adb logcat -c
-            for launch in 1 2; do
-              adb shell am force-stop "$APP_ID" || true
-              adb shell am start -W -n "$APP_ID/.MainActivity"
-              sleep 12
-              if ! adb shell pidof "$APP_ID" >/dev/null; then
-                echo "APP_PROCESS_DIED_AFTER_LAUNCH_$launch"
-                adb logcat -d -v time -s AndroidRuntime:E ActivityTaskManager:E
-                exit 1
-              fi
-              if ! adb shell dumpsys activity activities | grep -F "$APP_ID"; then
-                echo "APP_ACTIVITY_NOT_PRESENT_AFTER_LAUNCH_$launch"
-                adb logcat -d -v time -s AndroidRuntime:E ActivityTaskManager:E
-                exit 1
-              fi
-            done
-            adb logcat -d -v time -s AndroidRuntime:E ActivityTaskManager:E
-            echo "STARTUP_SMOKE_TEST_PASSED: two launches survived 12 seconds each"
+          script: bash "$GITHUB_WORKSPACE/.github/scripts/android-emulator-smoke.sh"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
