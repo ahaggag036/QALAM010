@@ -119,7 +119,7 @@ jobs:
           for number in range(46, min(58, len(activity_lines))):
               print(f"{number + 1}: {activity_lines[number]}")
           activity_text, replacements = re.subn(
-              r"Handler\\s*\\(\\s*(?:mainLooper|getMainLooper\\(\\))\\s*\\)",
+              r"Handler\s*\(\\s*(?:mainLooper|getMainLooper\(\))\\s*\)",
               "Handler(android.os.Looper.getMainLooper())",
               activity_text,
               count=1
