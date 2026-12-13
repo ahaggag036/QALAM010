@@ -72,20 +72,17 @@ jobs:
           for target in files:
               if not target.exists():
                   continue
-              settings = target.read_text()
-              if mirror in settings:
+              source_text = target.read_text()
+              if mirror in source_text:
                   continue
-              settings, count = re.subn(
-                  r"(?m)^([ \\t]*)repositories\\s*\\{",
-                  lambda m: m.group(0) + "\\n" + m.group(1) + "    " + mirror,
-                  settings
-              )
-              if count:
-                  target.write_text(settings)
-                  added_to += count
+              needle = "repositories {"
+              if needle in source_text:
+                  source_text = source_text.replace(needle, needle + "\n    " + mirror)
+                  target.write_text(source_text)
+                  added_to += 1
           if added_to == 0:
               settings_file = project_root / "settings.gradle.kts"
-              source = settings_file.read_text()
+              source_text = settings_file.read_text()
               block = """pluginManagement {
               repositories {
                   maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
@@ -93,9 +90,16 @@ jobs:
                   gradlePluginPortal()
               }
           }
+          dependencyResolutionManagement {
+              repositories {
+                  google()
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                  mavenCentral()
+              }
+          }
           """
-              settings_file.write_text(block + "\\n" + source)
-          print(f"Added Google Maven Central mirror to {added_to} Gradle repository block(s)")
+              settings_file.write_text(block + "\n" + source_text)
+          print(f"Added Google Maven Central mirror to {added_to} Gradle build file(s)")
           PY
 
       - name: Run tests, lint, and build APK
