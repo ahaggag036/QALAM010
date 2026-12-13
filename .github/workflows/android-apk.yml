@@ -137,7 +137,12 @@ jobs:
                       requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1301)
                   }
               """
-              activity_text = activity_text[:activity_match.end()] + request_code + activity_text[activity_match.end():]
+              super_call = "super.onCreate(savedInstanceState)"
+              super_index = activity_text.find(super_call, activity_match.end())
+              if super_index < 0:
+                  raise SystemExit("super.onCreate(savedInstanceState) not found in MainActivity")
+              insert_at = super_index + len(super_call)
+              activity_text = activity_text[:insert_at] + request_code + activity_text[insert_at:]
               activity_path.write_text(activity_text)
           print("Added Android 13+ notification permission declaration, runtime request, and service guard")
           print(f"Added Google Maven Central mirror to {added_to} Gradle build file(s)")
