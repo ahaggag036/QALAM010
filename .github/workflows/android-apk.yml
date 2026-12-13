@@ -77,7 +77,7 @@ jobs:
                   continue
               needle = "repositories {"
               if needle in source_text:
-                  source_text = source_text.replace(needle, needle + "\n    " + mirror)
+                  source_text = source_text.replace(needle, needle + "\n    " + mirror + "\n")
                   target.write_text(source_text)
                   added_to += 1
           if added_to == 0:
