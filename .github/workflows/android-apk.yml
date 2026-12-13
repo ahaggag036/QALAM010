@@ -148,6 +148,15 @@ jobs:
           print(f"Added Google Maven Central mirror to {added_to} Gradle build file(s)")
           PY
 
+      - name: Inspect startup code for crash diagnosis
+        run: |
+          echo "===== MAIN ACTIVITY ====="
+          nl -ba extracted/wifi-stability-engine/app/src/main/java/com/example/wifistability/MainActivity.kt | sed -n '1,340p'
+          echo "===== VPN SERVICE ====="
+          nl -ba extracted/wifi-stability-engine/app/src/main/java/com/example/wifistability/DnsVpnService.kt | sed -n '1,280p'
+          echo "===== MANIFEST ====="
+          cat extracted/wifi-stability-engine/app/src/main/AndroidManifest.xml
+
       - name: Run tests, lint, and build APK
         working-directory: extracted/wifi-stability-engine
         run: gradle --no-daemon clean testDebugUnitTest lintDebug assembleDebug
