@@ -153,9 +153,19 @@ jobs:
           disable-animations: true
           script: |
             set -eux
-            cd "$GITHUB_WORKSPACE"
-            APK="$GITHUB_WORKSPACE/extracted/wifi-stability-engine/app/build/outputs/apk/debug/app-debug.apk"
-            test -s "$APK"
+            echo "=== Emulator action workspace diagnostics ==="
+            echo "PWD=$PWD"
+            echo "GITHUB_WORKSPACE=${GITHUB_WORKSPACE:-<unset>}"
+            echo "RUNNER_TEMP=${RUNNER_TEMP:-<unset>}"
+            ls -la "$PWD" || true
+            echo "=== Locate built APK ==="
+            find /home/runner/work -type f -name app-debug.apk -print 2>/dev/null || true
+            APK="$(find /home/runner/work -type f -path '*/app/build/outputs/apk/debug/app-debug.apk' -print -quit 2>/dev/null)"
+            if [ -z "$APK" ] || [ ! -s "$APK" ]; then
+              echo "APK_NOT_FOUND_IN_RUNNER_WORKSPACE"
+              exit 1
+            fi
+            echo "APK_FOUND_AT=$APK"
             unzip -t "$APK"
             APP_ID="com.example.wifistability"
             adb install -r "$APK"
