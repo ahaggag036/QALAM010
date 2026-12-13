@@ -99,6 +99,47 @@ jobs:
           }
           """
               settings_file.write_text(block + "\n" + source_text)
+          manifest_path = project_root / "app" / "src" / "main" / "AndroidManifest.xml"
+          manifest_text = manifest_path.read_text()
+          notification_permission = 'android.permission.POST_NOTIFICATIONS'
+          if notification_permission not in manifest_text:
+              if "<application" not in manifest_text:
+                  raise SystemExit("Android application tag not found in manifest")
+              manifest_text = manifest_text.replace(
+                  "<application",
+                  '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application',
+                  1
+              )
+              manifest_path.write_text(manifest_text)
+
+          service_path = project_root / "app" / "src" / "main" / "java" / "com" / "example" / "wifistability" / "DnsVpnService.kt"
+          service_text = service_path.read_text()
+          notify_call = "getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(message))"
+          guarded_call = """if (android.os.Build.VERSION.SDK_INT < 33 ||
+              checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+              getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(message))
+          }"""
+          if notify_call in service_text:
+              service_text = service_text.replace(notify_call, guarded_call, 1)
+              service_path.write_text(service_text)
+          elif "checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)" not in service_text:
+              raise SystemExit("Expected notification call not found in DnsVpnService.kt")
+
+          activity_path = project_root / "app" / "src" / "main" / "java" / "com" / "example" / "wifistability" / "MainActivity.kt"
+          activity_text = activity_path.read_text()
+          if notification_permission not in activity_text:
+              activity_match = re.search(r"override\s+fun\s+onCreate\s*\(\s*savedInstanceState:\s*Bundle\?\s*\)\s*\{", activity_text)
+              if not activity_match:
+                  raise SystemExit("MainActivity onCreate(Bundle?) not found for notification permission request")
+              request_code = """
+                  if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                      checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                      requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1301)
+                  }
+              """
+              activity_text = activity_text[:activity_match.end()] + request_code + activity_text[activity_match.end():]
+              activity_path.write_text(activity_text)
+          print("Added Android 13+ notification permission declaration, runtime request, and service guard")
           print(f"Added Google Maven Central mirror to {added_to} Gradle build file(s)")
           PY
 
